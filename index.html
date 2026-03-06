@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RouteSphere | Premium Bus Booking</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS (CDN for standalone functionality) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js for Admin Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- QRCode Generator -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        rsOrange: '#ff6b00',
+                        rsOrangeDark: '#cc5500',
+                        rsRed: '#dc2626',
+                        rsWhite: '#ffffff',
+                        rsDark: '#1a1a1a',
+                        rsLight: '#f8f9fa'
+                    },
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Styles & Glassmorphism */
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f8f9fa;
+            color: #333;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .glass-dark {
+            background: rgba(26, 26, 26, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .gradient-text {
+            background: linear-gradient(to right, #ff6b00, #dc2626);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-gradient {
+            background: linear-gradient(135deg, rgba(255,107,0,0.9) 0%, rgba(220,38,38,0.9) 100%), url('https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
+        /* Dynamic Seat Map Styles */
+        .seat-grid {
+            display: grid;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px auto;
+        }
+        
+        .seat {
+            width: 45px;
+            height: 45px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .seat.available { background-color: #ffffff; border: 2px solid #ddd; color: #333; }
+        .seat.available:hover { border-color: #ff6b00; color: #ff6b00; transform: scale(1.05); }
+        .seat.selected { background-color: #ff6b00; color: #fff; border: 2px solid #cc5500; transform: scale(1.1); box-shadow: 0 4px 10px rgba(255,107,0,0.3); }
+        .seat.booked { background-color: #dc2626; color: #fff; cursor: not-allowed; opacity: 0.7; }
+        .seat.aisle { background: transparent; box-shadow: none; cursor: default; }
+        .seat.driver { background-color: #333; color: #fff; border-radius: 50% 50% 0 0; cursor: not-allowed; }
+
+        /* Hide Scrollbar but keep functionality */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #ff6b00; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #cc5500; }
+
+        .view-section { display: none; animation: fadeIn 0.4s ease-in-out; }
+        .view-section.active { display: block; }
+        .admin-view { display: none; }
+        .admin-view.active { display: flex; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse-ring { 0% { transform: scale(0.8); box-shadow: 0 0 0 0 rgba(255, 107, 0, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(255, 107, 0, 0); } 100% { transform: scale(0.8); box-shadow: 0 0 0 0 rgba(255, 107, 0, 0); } }
+        
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #ff6b00; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Toast Notifications */
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+        .toast { padding: 15px 25px; border-radius: 8px; color: white; font-weight: 500; box-shadow: 0 4px 15px rgba(0,0,0,0.2); animation: slideInRight 0.3s ease-out; display: flex; align-items: center; gap: 10px; }
+        .toast.success { background: linear-gradient(to right, #10b981, #059669); }
+        .toast.error { background: linear-gradient(to right, #dc2626, #991b1b); }
+        .toast.info { background: linear-gradient(to right, #3b82f6, #2563eb); }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Navigation -->
+    <nav class="fixed w-full z-50 glass transition-all duration-300" id="main-nav">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-20">
+                <div class="flex-shrink-0 flex items-center cursor-pointer" onclick="app.navigate('home')">
+                    <i class="fas fa-bus-alt text-3xl text-rsOrange mr-2"></i>
+                    <span class="font-bold text-2xl tracking-tight">Route<span class="text-rsOrange">Sphere</span></span>
+                </div>
+                <div class="hidden md:flex space-x-8 items-center">
+                    <a href="#" onclick="app.navigate('home')" class="text-gray-800 hover:text-rsOrange font-medium transition">Home</a>
+                    <a href="#" onclick="app.navigate('track-booking')" class="text-gray-800 hover:text-rsOrange font-medium transition">Track Booking</a>
+                    <a href="#" onclick="app.navigate('my-tickets')" class="text-gray-800 hover:text-rsOrange font-medium transition">My Tickets</a>
+                    <a href="#" onclick="app.navigate('about')" class="text-gray-800 hover:text-rsOrange font-medium transition">About</a>
+                    <a href="#" onclick="app.navigate('contact')" class="text-gray-800 hover:text-rsOrange font-medium transition">Contact</a>
+                    <button onclick="app.navigate('search-results')" class="bg-gradient-to-r from-rsOrange to-rsRed text-white px-6 py-2.5 rounded-full font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all">Book Now</button>
+                </div>
+                <!-- Mobile menu button -->
+                <div class="md:hidden flex items-center">
+                    <button id="mobile-menu-btn" class="text-gray-800 hover:text-rsOrange focus:outline-none">
+                        <i class="fas fa-bars text-2xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-t">
+            <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3 shadow-lg">
+                <a href="#" onclick="app.navigate('home'); document.getElementById('mobile-menu').classList.add('hidden')" class="block px-3 py-2 text-base font-medium text-gray-800 hover:text-rsOrange hover:bg-gray-50 rounded-md">Home</a>
+                <a href="#" onclick="app.navigate('track-booking'); document.getElementById('mobile-menu').classList.add('hidden')" class="block px-3 py-2 text-base font-medium text-gray-800 hover:text-rsOrange hover:bg-gray-50 rounded-md">Track Booking</a>
+                <a href="#" onclick="app.navigate('my-tickets'); document.getElementById('mobile-menu').classList.add('hidden')" class="block px-3 py-2 text-base font-medium text-gray-800 hover:text-rsOrange hover:bg-gray-50 rounded-md">My Tickets</a>
+                <a href="#" onclick="app.navigate('contact'); document.getElementById('mobile-menu').classList.add('hidden')" class="block px-3 py-2 text-base font-medium text-gray-800 hover:text-rsOrange hover:bg-gray-50 rounded-md">Contact</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-grow pt-20" id="main-container">
+
+        <!-- 1. Home Page -->
+        <section id="view-home" class="view-section active">
+            <!-- Hero -->
+            <div class="hero-gradient min-h-[80vh] flex items-center relative overflow-hidden text-white">
+                <div class="absolute inset-0 bg-black/30"></div>
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full py-20">
+                    <div class="text-center md:text-left md:w-2/3 mb-10">
+                        <h1 class="text-5xl md:text-7xl font-extrabold leading-tight mb-6">
+                            Journey Beyond <br><span class="text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-white">Expectations</span>
+                        </h1>
+                        <p class="text-xl md:text-2xl mb-8 font-light text-gray-200">Premium bus travel redefined. Book your luxury seat in seconds.</p>
+                    </div>
+
+                    <!-- Search Box -->
+                    <div class="glass p-6 md:p-8 rounded-2xl shadow-2xl max-w-4xl mx-auto md:mx-0 transform hover:-translate-y-1 transition duration-500">
+                        <form id="hero-search-form" class="flex flex-col md:flex-row gap-4">
+                            <div class="flex-1 relative">
+                                <i class="fas fa-map-marker-alt absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                                <input type="text" id="search-from" placeholder="Leaving From" class="w-full pl-12 pr-4 py-4 rounded-xl bg-white/90 text-gray-800 focus:outline-none focus:ring-2 focus:ring-rsOrange shadow-inner" required list="cities-list">
+                            </div>
+                            <div class="flex-1 relative">
+                                <i class="fas fa-map-pin absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                                <input type="text" id="search-to" placeholder="Going To" class="w-full pl-12 pr-4 py-4 rounded-xl bg-white/90 text-gray-800 focus:outline-none focus:ring-2 focus:ring-rsOrange shadow-inner" required list="cities-list">
+                            </div>
+                            <div class="flex-1 relative">
+                                <i class="fas fa-calendar-alt absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                                <input type="date" id="search-date" class="w-full pl-12 pr-4 py-4 rounded-xl bg-white/90 text-gray-800 focus:outline-none focus:ring-2 focus:ring-rsOrange shadow-inner" required>
+                            </div>
+                            <button type="submit" class="bg-gradient-to-r from-rsOrange to-rsRed text-white px-8 py-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:scale-105 transition flex items-center justify-center">
+                                <i class="fas fa-search mr-2"></i> Search
+                            </button>
+                        </form>
+                        <datalist id="cities-list">
+                            <option value="Nairobi"><option value="Mombasa"><option value="Kisumu"><option value="Nakuru"><option value="Eldoret">
+                        </datalist>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Featured Routes -->
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+                <div class="text-center mb-16">
+                    <h2 class="text-3xl md:text-5xl font-bold mb-4 text-gray-800">Popular <span class="gradient-text">Destinations</span></h2>
+                    <p class="text-gray-500 max-w-2xl mx-auto">Explore our most frequently traveled routes offering maximum comfort and reliability.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8" id="featured-routes-container">
+                    <!-- Dynamic content loaded via JS -->
+                </div>
+            </div>
+
+            <!-- Features Section -->
+            <div class="bg-white py-20">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-10 text-center">
+                        <div class="p-6 rounded-2xl bg-gray-50 hover:shadow-xl transition duration-300">
+                            <div class="w-16 h-16 mx-auto bg-orange-100 text-rsOrange rounded-full flex items-center justify-center text-2xl mb-4"><i class="fas fa-wifi"></i></div>
+                            <h3 class="text-xl font-bold mb-2">Free Wi-Fi</h3>
+                            <p class="text-gray-500 text-sm">Stay connected throughout your entire journey with high-speed internet.</p>
+                        </div>
+                        <div class="p-6 rounded-2xl bg-gray-50 hover:shadow-xl transition duration-300">
+                            <div class="w-16 h-16 mx-auto bg-orange-100 text-rsOrange rounded-full flex items-center justify-center text-2xl mb-4"><i class="fas fa-couch"></i></div>
+                            <h3 class="text-xl font-bold mb-2">Reclining Seats</h3>
+                            <p class="text-gray-500 text-sm">Premium leather seats with massive legroom for ultimate comfort.</p>
+                        </div>
+                        <div class="p-6 rounded-2xl bg-gray-50 hover:shadow-xl transition duration-300">
+                            <div class="w-16 h-16 mx-auto bg-orange-100 text-rsOrange rounded-full flex items-center justify-center text-2xl mb-4"><i class="fas fa-plug"></i></div>
+                            <h3 class="text-xl font-bold mb-2">Power Outlets</h3>
+                            <p class="text-gray-500 text-sm">Keep your devices charged with individual USB and power ports.</p>
+                        </div>
+                        <div class="p-6 rounded-2xl bg-gray-50 hover:shadow-xl transition duration-300">
+                            <div class="w-16 h-16 mx-auto bg-orange-100 text-rsOrange rounded-full flex items-center justify-center text-2xl mb-4"><i class="fas fa-shield-alt"></i></div>
+                            <h3 class="text-xl font-bold mb-2">GPS Tracking</h3>
+                            <p class="text-gray-500 text-sm">Real-time live tracking and enhanced security measures on board.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Search Results -->
+        <section id="view-search-results" class="view-section py-10 bg-gray-100 min-h-[80vh]">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-end mb-8 border-b border-gray-300 pb-4">
+                    <div>
+                        <h2 class="text-3xl font-bold text-gray-800">Available Buses</h2>
+                        <p class="text-gray-600 mt-2" id="search-meta-info">Showing results</p>
+                    </div>
+                    <button onclick="app.navigate('home')" class="text-rsOrange hover:text-rsRed font-semibold"><i class="fas fa-arrow-left mr-1"></i> Modify Search</button>
+                </div>
+                <div id="results-container" class="space-y-6">
+                    <!-- Dynamic bus cards -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. Seat Selection -->
+        <section id="view-seat-selection" class="view-section py-10 min-h-[80vh]">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="bg-white rounded-3xl shadow-xl overflow-hidden flex flex-col md:flex-row">
+                    <!-- Bus Info & Legend -->
+                    <div class="md:w-1/3 bg-gray-50 p-8 border-r border-gray-100">
+                        <button onclick="app.navigate('search-results')" class="text-gray-500 hover:text-rsOrange mb-6 block"><i class="fas fa-arrow-left mr-2"></i>Back to buses</button>
+                        <h2 class="text-2xl font-bold text-gray-800 mb-2" id="seat-route-name">Nairobi - Mombasa</h2>
+                        <p class="text-gray-500 mb-6"><i class="fas fa-bus text-rsOrange mr-2"></i> <span id="seat-bus-name">RouteSphere Express</span></p>
+                        
+                        <div class="bg-white p-4 rounded-xl shadow-sm mb-8">
+                            <h3 class="font-semibold text-gray-700 mb-3 border-b pb-2">Legend</h3>
+                            <div class="space-y-3">
+                                <div class="flex items-center"><div class="w-6 h-6 border-2 border-gray-300 rounded mr-3 bg-white"></div> <span>Available</span></div>
+                                <div class="flex items-center"><div class="w-6 h-6 bg-rsOrange rounded mr-3"></div> <span>Selected</span></div>
+                                <div class="flex items-center"><div class="w-6 h-6 bg-red-600 opacity-70 rounded mr-3"></div> <span>Booked</span></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-orange-50 p-6 rounded-xl border border-orange-100">
+                            <div class="flex justify-between mb-2">
+                                <span class="text-gray-600">Selected Seats:</span>
+                                <span class="font-bold text-gray-800" id="selected-seats-display">0</span>
+                            </div>
+                            <div class="flex justify-between mb-4">
+                                <span class="text-gray-600">Total Price:</span>
+                                <span class="font-bold text-xl text-rsOrange" id="selected-price-display">KES 0</span>
+                            </div>
+                            <button id="btn-proceed-passenger" class="w-full bg-gray-300 text-gray-500 py-3 rounded-xl font-bold transition duration-300" disabled>Proceed to Details</button>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Map -->
+                    <div class="md:w-2/3 p-8 bg-gray-100 flex justify-center items-center relative">
+                        <div class="bg-white p-6 md:p-10 rounded-[40px] shadow-2xl border-4 border-gray-200 relative w-full max-w-lg">
+                            <div class="absolute top-0 left-1/2 transform -translate-x-1/2 -mt-4 bg-gray-800 text-white px-6 py-1 rounded-full text-sm font-bold tracking-widest shadow-lg z-10">FRONT</div>
+                            
+                            <!-- Steering wheel visual -->
+                            <div class="flex justify-end mb-8 pr-4">
+                                <div class="w-12 h-12 border-4 border-gray-800 rounded-full flex items-center justify-center opacity-70"><div class="w-2 h-8 bg-gray-800 transform rotate-45"></div></div>
+                            </div>
+
+                            <div id="dynamic-seat-map" class="seat-grid">
+                                <!-- Generated by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Passenger Details -->
+        <section id="view-passenger-details" class="view-section py-10 min-h-[80vh]">
+            <div class="max-w-3xl mx-auto px-4">
+                <div class="bg-white rounded-2xl shadow-lg p-8">
+                    <h2 class="text-3xl font-bold mb-6 border-b pb-4">Passenger Details</h2>
+                    <form id="passenger-form" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
+                                <input type="text" id="pass-name" required class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-rsOrange focus:border-transparent">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Phone Number * (M-Pesa Number)</label>
+                                <input type="tel" id="pass-phone" required placeholder="e.g. 0702478554" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-rsOrange focus:border-transparent">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Email Address *</label>
+                                <input type="email" id="pass-email" required class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-rsOrange focus:border-transparent">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">ID/Passport Number (Optional)</label>
+                                <input type="text" id="pass-id" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-rsOrange focus:border-transparent">
+                            </div>
+                        </div>
+                        
+                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 mt-6">
+                            <h4 class="font-bold text-gray-800 mb-2">Summary</h4>
+                            <p class="text-gray-600">Seats: <span id="summary-seats" class="font-semibold text-rsOrange"></span></p>
+                            <p class="text-gray-600">Total Amount: <span id="summary-price" class="font-semibold text-rsOrange text-xl"></span></p>
+                        </div>
+
+                        <div class="flex justify-between items-center pt-6">
+                            <button type="button" onclick="app.navigate('seat-selection')" class="text-gray-500 hover:text-gray-800 font-medium px-6 py-2 rounded-lg transition">Back</button>
+                            <button type="submit" class="bg-rsOrange text-white px-8 py-3 rounded-lg font-bold hover:bg-rsOrangeDark transition shadow-md">Proceed to Payment <i class="fas fa-lock ml-2"></i></button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. Payment Page -->
+        <section id="view-payment" class="view-section py-10 min-h-[80vh] bg-gray-50">
+            <div class="max-w-2xl mx-auto px-4">
+                <div class="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+                    <div class="bg-[#5cb85c] text-white p-6 text-center">
+                        <h2 class="text-3xl font-bold flex items-center justify-center"><i class="fas fa-mobile-alt mr-3"></i> M-Pesa Payment</h2>
+                        <p class="opacity-90 mt-2">Secure manual verification</p>
+                    </div>
+                    
+                    <div class="p-8">
+                        <div class="mb-8 bg-green-50 rounded-xl p-6 border border-green-100">
+                            <h3 class="font-bold text-gray-800 mb-4 text-lg border-b border-green-200 pb-2">Payment Instructions</h3>
+                            <ol class="list-decimal list-inside space-y-3 text-gray-700 font-medium">
+                                <li>Go to M-Pesa on your phone</li>
+                                <li>Select <strong class="text-green-700">Lipa na M-Pesa</strong></li>
+                                <li>Select <strong class="text-green-700">Buy Goods and Services</strong></li>
+                                <li>Enter Till Number: <strong class="text-2xl text-green-700 bg-white px-2 py-1 rounded border inline-block">555555</strong></li>
+                                <li>Enter Amount: <strong id="pay-amount" class="text-xl text-rsOrange">KES 0</strong></li>
+                                <li>Enter your PIN and confirm</li>
+                            </ol>
+                        </div>
+
+                        <form id="payment-form" class="space-y-6">
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-2">M-Pesa Transaction Code *</label>
+                                <input type="text" id="pay-code" required placeholder="e.g. QKT5ABCD123" class="w-full px-5 py-4 rounded-lg border-2 border-gray-300 focus:border-[#5cb85c] focus:ring-0 uppercase font-mono text-lg tracking-wider" maxlength="10">
+                                <p class="text-xs text-gray-500 mt-1">Enter the 10-character code from your confirmation SMS.</p>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-2">Upload Screenshot (Optional)</label>
+                                <div class="flex items-center justify-center w-full">
+                                    <label class="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition">
+                                        <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                                            <i class="fas fa-cloud-upload-alt text-3xl text-gray-400 mb-2"></i>
+                                            <p class="mb-2 text-sm text-gray-500"><span class="font-semibold">Click to upload</span> or drag and drop</p>
+                                        </div>
+                                        <input type="file" id="pay-screenshot" class="hidden" accept="image/*" onchange="app.handleImagePreview(this, 'preview-img-container')" />
+                                    </label>
+                                </div>
+                                <div id="preview-img-container" class="mt-2 hidden">
+                                    <img id="preview-img" src="" class="h-20 rounded shadow">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full bg-[#5cb85c] hover:bg-green-600 text-white font-bold py-4 rounded-xl text-lg shadow-lg transition duration-300 flex justify-center items-center">
+                                Complete Booking <i class="fas fa-check-circle ml-2"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. Booking Confirmation -->
+        <section id="view-booking-confirmation" class="view-section py-10 min-h-[80vh]">
+            <div class="max-w-3xl mx-auto px-4 text-center">
+                <div class="bg-white rounded-3xl shadow-2xl overflow-hidden mb-8">
+                    <div class="bg-gradient-to-r from-orange-400 to-rsOrange p-10 text-white relative">
+                        <!-- Decorative CSS trick for ticket look -->
+                        <div class="absolute -bottom-4 -left-4 w-8 h-8 bg-gray-100 rounded-full"></div>
+                        <div class="absolute -bottom-4 -right-4 w-8 h-8 bg-gray-100 rounded-full"></div>
+                        
+                        <div class="w-20 h-20 bg-white text-rsOrange rounded-full flex items-center justify-center text-4xl mx-auto mb-4 shadow-lg">
+                            <i class="fas fa-check"></i>
+                        </div>
+                        <h2 class="text-3xl font-bold mb-2">Booking Received!</h2>
+                        <p class="opacity-90 text-lg">Your booking is currently <span class="font-bold bg-white text-orange-500 px-2 py-1 rounded">PENDING</span> verification.</p>
+                    </div>
+                    
+                    <div class="p-8 md:p-12 relative">
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-left mb-8 border-b border-dashed border-gray-300 pb-8">
+                            <div><p class="text-sm text-gray-500 uppercase tracking-wide">Ref Code</p><p id="conf-ref" class="font-bold text-xl font-mono text-gray-800"></p></div>
+                            <div><p class="text-sm text-gray-500 uppercase tracking-wide">Passenger</p><p id="conf-name" class="font-bold text-gray-800"></p></div>
+                            <div><p class="text-sm text-gray-500 uppercase tracking-wide">Route</p><p id="conf-route" class="font-bold text-gray-800"></p></div>
+                            <div><p class="text-sm text-gray-500 uppercase tracking-wide">Seats</p><p id="conf-seats" class="font-bold text-gray-800"></p></div>
+                        </div>
+                        
+                        <div class="flex flex-col md:flex-row justify-between items-center bg-gray-50 p-6 rounded-xl border border-gray-100">
+                            <div class="text-left mb-4 md:mb-0">
+                                <h4 class="font-bold text-gray-800">What's next?</h4>
+                                <p class="text-sm text-gray-600">We are verifying your M-Pesa code. Check your status using the Ref Code.</p>
+                            </div>
+                            <div class="bg-white p-2 rounded-lg shadow-sm" id="qrcode-container">
+                                <!-- QR Code generated here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex justify-center gap-4">
+                    <button onclick="app.downloadTicket()" class="bg-gray-800 text-white px-6 py-3 rounded-lg font-semibold hover:bg-gray-900 transition shadow"><i class="fas fa-download mr-2"></i> Download PDF</button>
+                    <button onclick="app.navigate('track-booking')" class="bg-rsOrange text-white px-6 py-3 rounded-lg font-semibold hover:bg-rsOrangeDark transition shadow"><i class="fas fa-search-location mr-2"></i> Track Status</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. Track Booking -->
+        <section id="view-track-booking" class="view-section py-20 min-h-[80vh] bg-gray-50">
+            <div class="max-w-xl mx-auto px-4">
+                <div class="text-center mb-10">
+                    <h2 class="text-4xl font-bold text-gray-800 mb-4">Track Your Booking</h2>
+                    <p class="text-gray-500">Enter your Reference Code and Phone Number to check live status.</p>
+                </div>
+                
+                <div class="glass p-8 rounded-2xl shadow-xl bg-white mb-8">
+                    <form id="track-form" class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Reference Code</label>
+                            <input type="text" id="track-ref" required placeholder="e.g. RS-12345" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-rsOrange focus:border-transparent uppercase font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
+                            <input type="tel" id="track-phone" required placeholder="Used during booking" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-rsOrange focus:border-transparent">
+                        </div>
+                        <button type="submit" class="w-full bg-gray-800 text-white py-3 rounded-lg font-bold hover:bg-gray-900 transition shadow-lg">Check Status</button>
+                    </form>
+                </div>
+
+                <div id="track-result" class="hidden bg-white p-6 rounded-2xl shadow-lg border-t-4 border-rsOrange transition-all duration-500">
+                    <!-- Dynamic Result -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 8. My Tickets -->
+        <section id="view-my-tickets" class="view-section py-20 min-h-[80vh]">
+            <div class="max-w-5xl mx-auto px-4">
+                <h2 class="text-3xl font-bold text-gray-800 mb-8 border-b pb-4">My Saved Tickets</h2>
+                <div id="my-tickets-container" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Populated from LocalStorage history -->
+                    <p class="text-gray-500 italic col-span-2">No tickets saved on this device. Try tracking an existing booking to save it here.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 9. About -->
+        <section id="view-about" class="view-section py-20">
+            <div class="max-w-7xl mx-auto px-4">
+                <div class="flex flex-col md:flex-row items-center gap-12">
+                    <div class="md:w-1/2">
+                        <img src="https://images.unsplash.com/photo-1570125909232-eb263c188f7e?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="Bus" class="rounded-2xl shadow-2xl">
+                    </div>
+                    <div class="md:w-1/2">
+                        <h2 class="text-4xl font-bold mb-6">About <span class="text-rsOrange">RouteSphere</span></h2>
+                        <p class="text-gray-600 mb-4 text-lg leading-relaxed">RouteSphere is redefining the standard of road travel in Kenya. We bridge the gap between luxury, affordability, and technology, providing a seamless booking experience from your screen to your seat.</p>
+                        <p class="text-gray-600 mb-8 text-lg leading-relaxed">Our mission is to make intercity travel safe, comfortable, and absolutely reliable. With our state-of-the-art fleet and customer-first approach, your journey is our priority.</p>
+                        <div class="grid grid-cols-2 gap-6">
+                            <div class="border-l-4 border-rsOrange pl-4">
+                                <h4 class="font-bold text-2xl text-gray-800">50+</h4>
+                                <p class="text-gray-500">Luxury Buses</p>
+                            </div>
+                            <div class="border-l-4 border-rsRed pl-4">
+                                <h4 class="font-bold text-2xl text-gray-800">100k+</h4>
+                                <p class="text-gray-500">Happy Passengers</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 10. Contact -->
+        <section id="view-contact" class="view-section py-20 bg-gray-50">
+            <div class="max-w-7xl mx-auto px-4">
+                <h2 class="text-4xl font-bold text-center mb-12">Get in Touch</h2>
+                <div class="flex flex-col md:flex-row gap-10">
+                    <div class="md:w-1/3 space-y-6">
+                        <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4">
+                            <div class="w-12 h-12 bg-orange-100 text-rsOrange rounded-full flex items-center justify-center text-xl"><i class="fas fa-phone-alt"></i></div>
+                            <div><h4 class="font-bold">Call Us</h4><p class="text-gray-600" id="contact-phone-display">+254702478554</p></div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4">
+                            <div class="w-12 h-12 bg-orange-100 text-rsOrange rounded-full flex items-center justify-center text-xl"><i class="fas fa-envelope"></i></div>
+                            <div><h4 class="font-bold">Email Us</h4><p class="text-gray-600" id="contact-email-display">kipkorirdonald94@gmail.com</p></div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4">
+                            <div class="w-12 h-12 bg-orange-100 text-rsOrange rounded-full flex items-center justify-center text-xl"><i class="fas fa-map-marker-alt"></i></div>
+                            <div><h4 class="font-bold">Head Office</h4><p class="text-gray-600">Nairobi CBD, Kenya</p></div>
+                        </div>
+                    </div>
+                    <div class="md:w-2/3 bg-white p-8 rounded-2xl shadow-lg">
+                        <form id="contact-form" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <input type="text" placeholder="Your Name" required class="w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-rsOrange">
+                                <input type="email" placeholder="Your Email" required class="w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-rsOrange">
+                            </div>
+                            <input type="text" placeholder="Subject" required class="w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-rsOrange">
+                            <textarea rows="5" placeholder="Message" required class="w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-rsOrange"></textarea>
+                            <button type="submit" class="bg-rsOrange text-white px-8 py-3 rounded-lg font-bold hover:bg-rsOrangeDark transition">Send Message</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Other Pages (11-15: Help, Operator, Testimonials, Gallery, Blog) represented briefly to save space but fully functional per nav logic -->
+        <section id="view-help-center" class="view-section py-20"><div class="max-w-4xl mx-auto px-4"><h2 class="text-3xl font-bold mb-6">FAQ & Help Center</h2><div class="space-y-4" id="faq-list"></div></div></section>
+        <section id="view-operator-partnership" class="view-section py-20"><div class="max-w-4xl mx-auto px-4 text-center"><h2 class="text-3xl font-bold mb-6">Partner With Us</h2><p>Are you a bus operator? Join our platform and boost your ticket sales.</p><button class="mt-4 bg-gray-800 text-white px-6 py-2 rounded">Apply Now</button></div></section>
+        <section id="view-testimonials" class="view-section py-20 bg-gray-50"><div class="max-w-6xl mx-auto px-4"><h2 class="text-3xl font-bold text-center mb-10">What Passengers Say</h2><div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="testimonials-container"></div></div></section>
+        <section id="view-gallery" class="view-section py-20"><div class="max-w-7xl mx-auto px-4"><h2 class="text-3xl font-bold text-center mb-10">Our Fleet Gallery</h2><div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="gallery-container"></div></div></section>
+        <section id="view-blog" class="view-section py-20"><div class="max-w-6xl mx-auto px-4"><h2 class="text-3xl font-bold text-center mb-10">News & Updates</h2><div class="grid grid-cols-1 md:grid-cols-3 gap-8" id="blog-container"></div></div></section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-rsDark text-white pt-16 pb-8 border-t-4 border-rsOrange">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
+                <div>
+                    <h3 class="text-2xl font-bold mb-4 tracking-tight">Route<span class="text-rsOrange">Sphere</span></h3>
+                    <p class="text-gray-400 mb-4">Premium online bus booking platform delivering luxury and comfort on every journey.</p>
+                    <div class="flex space-x-4">
+                        <a href="#" class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center hover:bg-rsOrange transition"><i class="fab fa-facebook-f"></i></a>
+                        <a href="#" class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center hover:bg-rsOrange transition"><i class="fab fa-twitter"></i></a>
+                        <a href="#" class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center hover:bg-rsOrange transition"><i class="fab fa-instagram"></i></a>
+                    </div>
+                </div>
+                <div>
+                    <h4 class="text-lg font-bold mb-4">Quick Links</h4>
+                    <ul class="space-y-2 text-gray-400">
+                        <li><a href="#" onclick="app.navigate('about')" class="hover:text-rsOrange transition">About Us</a></li>
+                        <li><a href="#" onclick="app.navigate('gallery')" class="hover:text-rsOrange transition">Gallery</a></li>
+                        <li><a href="#" onclick="app.navigate('testimonials')" class="hover:text-rsOrange transition">Testimonials</a></li>
+                        <li><a href="#" onclick="app.navigate('blog')" class="hover:text-rsOrange transition">Blog</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-lg font-bold mb-4">Support</h4>
+                    <ul class="space-y-2 text-gray-400">
+                        <li><a href="#" onclick="app.navigate('help-center')" class="hover:text-rsOrange transition">FAQ</a></li>
+                        <li><a href="#" onclick="app.navigate('contact')" class="hover:text-rsOrange transition">Contact Us</a></li>
+                        <li><a href="#" onclick="app.navigate('track-booking')" class="hover:text-rsOrange transition">Track Ticket</a></li>
+                        <li><a href="#" onclick="app.navigate('operator-partnership')" class="hover:text-rsOrange transition">Operators</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-lg font-bold mb-4">Contact</h4>
+                    <ul class="space-y-4 text-gray-400">
+                        <li class="flex items-start"><i class="fas fa-map-marker-alt mt-1 mr-3 text-rsOrange"></i> Nairobi, Kenya</li>
+                        <li class="flex items-start"><i class="fas fa-phone-alt mt-1 mr-3 text-rsOrange"></i> <span id="footer-phone">+254702478554</span></li>
+                        <li class="flex items-start"><i class="fas fa-envelope mt-1 mr-3 text-rsOrange"></i> <span id="footer-email">kipkorirdonald94@gmail.com</span></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-t border-gray-800 pt-8 text-center text-gray-500 text-sm flex flex-col md:flex-row justify-between items-center">
+                <p>&copy; 2026 RouteSphere. All rights reserved.</p>
+                <p class="mt-2 md:mt-0 text-xs opacity-50">Press CTRL+ALT+A for Admin</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==================== ADMIN PANEL (HIDDEN OVERLAY) ==================== -->
+    <div id="admin-modal" class="fixed inset-0 z-[100] bg-black/90 hidden flex items-center justify-center p-4">
+        <!-- Login Form -->
+        <div id="admin-login-box" class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md transform scale-95 opacity-0 transition-all duration-300">
+            <div class="text-center mb-8">
+                <i class="fas fa-user-shield text-5xl text-rsOrange mb-4"></i>
+                <h2 class="text-2xl font-bold text-gray-800">Admin Portal</h2>
+                <p class="text-gray-500 text-sm">Authorized personnel only</p>
+            </div>
+            <form id="admin-login-form" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                    <input type="text" id="admin-user" class="w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-rsOrange" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                    <input type="password" id="admin-pass" class="w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-rsOrange" required>
+                </div>
+                <button type="submit" class="w-full bg-gray-900 text-white py-3 rounded-lg font-bold hover:bg-black transition shadow-lg">Authenticate</button>
+            </form>
+            <button onclick="adminApp.closeAdmin()" class="mt-4 w-full text-gray-500 hover:text-red-500 text-sm">Cancel</button>
+        </div>
+
+        <!-- Dashboard -->
+        <div id="admin-dashboard" class="bg-gray-50 w-full h-full rounded-2xl shadow-2xl overflow-hidden hidden flex-col md:flex-row">
+            <!-- Sidebar -->
+            <div class="w-full md:w-64 bg-gray-900 text-white flex flex-col">
+                <div class="p-6 border-b border-gray-800 flex justify-between items-center">
+                    <h2 class="font-bold text-xl text-rsOrange"><i class="fas fa-cogs mr-2"></i> Admin</h2>
+                    <button onclick="adminApp.closeAdmin()" class="md:hidden text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+                </div>
+                <nav class="flex-grow p-4 space-y-2 overflow-y-auto">
+                    <a href="#" onclick="adminApp.switchTab('overview')" class="admin-tab-btn block px-4 py-3 rounded-lg bg-rsOrange text-white font-medium"><i class="fas fa-chart-line w-6"></i> Overview</a>
+                    <a href="#" onclick="adminApp.switchTab('bookings')" class="admin-tab-btn block px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition"><i class="fas fa-ticket-alt w-6"></i> Bookings</a>
+                    <a href="#" onclick="adminApp.switchTab('routes')" class="admin-tab-btn block px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition"><i class="fas fa-route w-6"></i> Routes</a>
+                    <a href="#" onclick="adminApp.switchTab('buses')" class="admin-tab-btn block px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition"><i class="fas fa-bus w-6"></i> Buses & Seats</a>
+                    <a href="#" onclick="adminApp.switchTab('content')" class="admin-tab-btn block px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition"><i class="fas fa-images w-6"></i> Content/Media</a>
+                    <a href="#" onclick="adminApp.switchTab('settings')" class="admin-tab-btn block px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition"><i class="fas fa-cog w-6"></i> Settings</a>
+                </nav>
+                <div class="p-4 border-t border-gray-800">
+                    <button onclick="adminApp.logout()" class="w-full py-2 bg-red-600/20 text-red-500 rounded-lg hover:bg-red-600 hover:text-white transition"><i class="fas fa-sign-out-alt mr-2"></i> Logout</button>
+                </div>
+            </div>
+            
+            <!-- Main Area -->
+            <div class="flex-grow overflow-y-auto p-6 bg-gray-100 relative">
+                <button onclick="adminApp.closeAdmin()" class="absolute top-6 right-6 text-gray-500 hover:text-gray-800 bg-white w-10 h-10 rounded-full shadow flex items-center justify-center"><i class="fas fa-times"></i></button>
+                
+                <!-- Overview Tab -->
+                <div id="admin-tab-overview" class="admin-view active flex-col space-y-6">
+                    <h2 class="text-3xl font-bold text-gray-800">Dashboard Overview</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-rsOrange"><p class="text-gray-500 text-sm">Total Bookings</p><h3 class="text-3xl font-bold text-gray-800" id="stat-bookings">0</h3></div>
+                        <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-green-500"><p class="text-gray-500 text-sm">Revenue (Confirmed)</p><h3 class="text-3xl font-bold text-gray-800" id="stat-revenue">KES 0</h3></div>
+                        <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-blue-500"><p class="text-gray-500 text-sm">Pending Verifications</p><h3 class="text-3xl font-bold text-gray-800" id="stat-pending">0</h3></div>
+                        <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-purple-500"><p class="text-gray-500 text-sm">Active Routes</p><h3 class="text-3xl font-bold text-gray-800" id="stat-routes">0</h3></div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-sm">
+                        <h3 class="font-bold text-gray-800 mb-4">Revenue Chart (Simulated)</h3>
+                        <canvas id="revenueChart" height="100"></canvas>
+                    </div>
+                </div>
+
+                <!-- Bookings Tab -->
+                <div id="admin-tab-bookings" class="admin-view flex-col space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-3xl font-bold text-gray-800">Booking Management</h2>
+                        <select id="admin-filter-booking" class="px-4 py-2 border rounded-lg focus:ring-rsOrange" onchange="adminApp.renderBookings()">
+                            <option value="all">All Status</option><option value="Pending">Pending</option><option value="Confirmed">Confirmed</option><option value="Rejected">Rejected</option>
+                        </select>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Ref</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Passenger</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Route</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">M-Pesa Code</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th></tr>
+                                </thead>
+                                <tbody id="admin-bookings-table" class="bg-white divide-y divide-gray-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Routes Tab -->
+                <div id="admin-tab-routes" class="admin-view flex-col space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-3xl font-bold text-gray-800">Routes Manager</h2>
+                        <button onclick="adminApp.openRouteModal()" class="bg-rsOrange text-white px-4 py-2 rounded-lg font-medium hover:bg-rsOrangeDark"><i class="fas fa-plus mr-2"></i>Add Route</button>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">From - To</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Price</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Bus</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Time</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th></tr></thead>
+                            <tbody id="admin-routes-table" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Buses & Seats Tab -->
+                <div id="admin-tab-buses" class="admin-view flex-col space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-3xl font-bold text-gray-800">Bus & Layout Editor</h2>
+                        <button onclick="adminApp.openBusModal()" class="bg-gray-800 text-white px-4 py-2 rounded-lg font-medium hover:bg-black"><i class="fas fa-plus mr-2"></i>Add Bus</button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- List -->
+                        <div class="bg-white rounded-xl shadow-sm overflow-hidden md:col-span-1 border border-gray-200">
+                            <div class="p-4 bg-gray-50 border-b font-bold text-gray-700">Fleet List</div>
+                            <ul id="admin-bus-list" class="divide-y max-h-96 overflow-y-auto"></ul>
+                        </div>
+                        
+                        <!-- Layout Preview & Editor -->
+                        <div class="bg-white rounded-xl shadow-sm p-6 md:col-span-2 border border-gray-200">
+                            <h3 class="font-bold text-gray-800 mb-4 border-b pb-2" id="admin-editor-title">Layout Simulator</h3>
+                            <div class="bg-gray-100 p-6 rounded-xl flex justify-center items-center overflow-x-auto border-2 border-dashed border-gray-300 min-h-[300px]">
+                                <div id="admin-seat-preview" class="seat-grid transform scale-75 md:scale-100 origin-top">
+                                    <p class="text-gray-400 italic">Select or create a bus to preview seats.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Content Tab -->
+                <div id="admin-tab-content" class="admin-view flex-col space-y-4">
+                    <h2 class="text-3xl font-bold text-gray-800">Content & Settings</h2>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+                        <h3 class="font-bold">Contact Details</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <input type="text" id="admin-set-phone" placeholder="Phone" class="px-4 py-2 border rounded">
+                            <input type="email" id="admin-set-email" placeholder="Email" class="px-4 py-2 border rounded">
+                        </div>
+                        <button onclick="adminApp.saveSettings()" class="bg-green-600 text-white px-4 py-2 rounded">Save Details</button>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+                        <h3 class="font-bold">Clear System Data</h3>
+                        <p class="text-red-500 text-sm">Warning: This deletes all bookings and resets to factory defaults.</p>
+                        <button onclick="adminApp.factoryReset()" class="bg-red-600 text-white px-4 py-2 rounded font-bold"><i class="fas fa-trash-alt mr-2"></i> Factory Reset</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals (Admin Add/Edit) -->
+    <div id="modal-generic" class="fixed inset-0 z-[110] bg-black/50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
+            <div class="p-4 border-b bg-gray-50 flex justify-between items-center">
+                <h3 class="font-bold text-lg" id="modal-title">Title</h3>
+                <button onclick="document.getElementById('modal-generic').classList.add('hidden')" class="text-gray-500 hover:text-red-500"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-6" id="modal-body">
+                <!-- Injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container"></div>
+
+    <script>
+        // ==========================================
+        // UTILITY & SELF-REPAIRING STORAGE CLASS
+        // ==========================================
+        class SafeStorage {
+            constructor() {
+                this.prefix = 'routeSphere_';
+                this.initDefaults();
+            }
+
+            initDefaults() {
+                try {
+                    const check = localStorage.getItem(this.prefix + 'init');
+                    if (!check) {
+                        this.factoryReset();
+                    }
+                } catch (e) {
+                    console.error("Storage corrupted. Auto-repairing...", e);
+                    this.factoryReset();
+                }
+            }
+
+            factoryReset() {
+                localStorage.clear();
+                
+                // Default Dummy Data
+                const defaultBuses = [
+                    { id: 'b1', name: 'Luxury VIP Class', totalSeats: 24, columns: 3, disabledSeats: [2,5,8,11,14,17,20,23] }, // 2x1 layout
+                    { id: 'b2', name: 'Standard Coach', totalSeats: 48, columns: 4, disabledSeats: [] } // 2x2 layout, aisle handled via CSS grid gap logically or by inserting dummy elements. For pure config, let's inject aisles programmatically later based on columns.
+                ];
+                
+                const defaultRoutes = [
+                    { id: 'r1', from: 'Nairobi', to: 'Mombasa', date: new Date().toISOString().split('T')[0], time: '08:00 AM', price: 2500, busId: 'b1', featured: true },
+                    { id: 'r2', from: 'Nairobi', to: 'Kisumu', date: new Date().toISOString().split('T')[0], time: '09:30 AM', price: 1800, busId: 'b2', featured: true },
+                    { id: 'r3', from: 'Mombasa', to: 'Nairobi', date: new Date().toISOString().split('T')[0], time: '10:00 PM', price: 2500, busId: 'b1', featured: true },
+                ];
+
+                const defaultSettings = {
+                    phone: '+254702478554',
+                    email: 'kipkorirdonald94@gmail.com',
+                    adminPass: 'routesphere2026'
+                };
+
+                this.set('buses', defaultBuses);
+                this.set('routes', defaultRoutes);
+                this.set('bookings', []);
+                this.set('settings', defaultSettings);
+                localStorage.setItem(this.prefix + 'init', 'true');
+            }
+
+            get(key, fallback = []) {
+                try {
+                    const data = localStorage.getItem(this.prefix + key);
+                    return data ? JSON.parse(data) : fallback;
+                } catch (e) {
+                    console.error(`Error reading ${key}. Returning fallback.`);
+                    return fallback;
+                }
+            }
+
+            set(key, value) {
+                try {
+                    localStorage.setItem(this.prefix + key, JSON.stringify(value));
+                    return true;
+                } catch (e) {
+                    if (e.name === 'QuotaExceededError') {
+                        ui.toast('Storage limit reached! Please clear some data.', 'error');
+                    }
+                    console.error(`Error saving ${key}:`, e);
+                    return false;
+                }
+            }
+        }
+
+        const db = new SafeStorage();
+
+        // ==========================================
+        // UI & HELPERS
+        // ==========================================
+        const ui = {
+            toast: (msg, type = 'info') => {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                toast.className = `toast ${type}`;
+                const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle';
+                toast.innerHTML = `<i class="fas fa-${icon} text-xl"></i> <span>${msg}</span>`;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.animation = 'slideInRight 0.3s ease-out reverse forwards';
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
+            },
+            formatMoney: (amount) => `KES ${parseInt(amount).toLocaleString()}`,
+            generateRef: () => 'RS-' + Math.random().toString(36).substring(2, 8).toUpperCase()
+        };
+
+        // ==========================================
+        // MAIN APPLICATION LOGIC
+        // ==========================================
+        const app = {
+            state: {
+                currentSearch: {},
+                selectedRoute: null,
+                selectedSeats: [],
+                passengerDetails: null
+            },
+
+            init: () => {
+                // Populate dynamic content
+                app.updateContactInfo();
+                app.loadFeaturedRoutes();
+                
+                // Event Listeners
+                document.getElementById('hero-search-form').addEventListener('submit', app.handleSearch);
+                document.getElementById('passenger-form').addEventListener('submit', app.handlePassengerSubmit);
+                document.getElementById('payment-form').addEventListener('submit', app.handlePaymentSubmit);
+                document.getElementById('track-form').addEventListener('submit', app.handleTracking);
+                document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+                    document.getElementById('mobile-menu').classList.toggle('hidden');
+                });
+
+                // Default date to today
+                document.getElementById('search-date').valueAsDate = new Date();
+                
+                app.navigate('home');
+                console.log("RouteSphere App Initialized - Production Mode");
+            },
+
+            navigate: (viewId) => {
+                document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+                const view = document.getElementById(`view-${viewId}`);
+                if (view) {
+                    view.classList.add('active');
+                    window.scrollTo(0, 0);
+                    // Special view triggers
+                    if (viewId === 'my-tickets') app.loadMyTickets();
+                } else {
+                    console.error("View not found:", viewId);
+                }
+            },
+
+            updateContactInfo: () => {
+                const settings = db.get('settings', {});
+                if(settings.phone) {
+                    document.getElementById('contact-phone-display').innerText = settings.phone;
+                    document.getElementById('footer-phone').innerText = settings.phone;
+                }
+                if(settings.email) {
+                    document.getElementById('contact-email-display').innerText = settings.email;
+                    document.getElementById('footer-email').innerText = settings.email;
+                }
+            },
+
+            loadFeaturedRoutes: () => {
+                const routes = db.get('routes');
+                const container = document.getElementById('featured-routes-container');
+                container.innerHTML = '';
+                
+                const featured = routes.filter(r => r.featured).slice(0, 3);
+                featured.forEach(route => {
+                    const card = document.createElement('div');
+                    card.className = "bg-white rounded-2xl shadow-lg overflow-hidden group cursor-pointer border border-gray-100";
+                    card.onclick = () => {
+                        document.getElementById('search-from').value = route.from;
+                        document.getElementById('search-to').value = route.to;
+                        document.getElementById('search-date').value = route.date;
+                        app.handleSearch(new Event('submit'));
+                    };
+                    card.innerHTML = `
+                        <div class="h-48 bg-gray-200 relative overflow-hidden">
+                            <img src="https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=600&q=80" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
+                            <div class="absolute top-4 right-4 bg-white px-3 py-1 rounded-full text-sm font-bold text-rsOrange shadow">${ui.formatMoney(route.price)}</div>
+                        </div>
+                        <div class="p-6">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="font-bold text-xl">${route.from} <i class="fas fa-arrow-right text-sm text-gray-400 mx-2"></i> ${route.to}</h3>
+                            </div>
+                            <p class="text-gray-500 text-sm"><i class="far fa-clock mr-1"></i> ${route.time}</p>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            },
+
+            handleSearch: (e) => {
+                if(e) e.preventDefault();
+                const from = document.getElementById('search-from').value.trim().toLowerCase();
+                const to = document.getElementById('search-to').value.trim().toLowerCase();
+                const date = document.getElementById('search-date').value;
+
+                app.state.currentSearch = { from, to, date };
+                
+                const routes = db.get('routes');
+                const buses = db.get('buses');
+                
+                const results = routes.filter(r => 
+                    r.from.toLowerCase().includes(from) && 
+                    r.to.toLowerCase().includes(to) && 
+                    r.date === date
+                );
+
+                const container = document.getElementById('results-container');
+                container.innerHTML = '';
+                document.getElementById('search-meta-info').innerText = `Found ${results.length} bus(es) for ${date}`;
+
+                if (results.length === 0) {
+                    container.innerHTML = `<div class="text-center py-10 bg-white rounded-xl shadow"><i class="fas fa-bus-slash text-5xl text-gray-300 mb-4"></i><h3 class="text-xl font-bold text-gray-600">No buses found</h3><p class="text-gray-500">Try changing your dates or destinations.</p></div>`;
+                } else {
+                    results.forEach(route => {
+                        const bus = buses.find(b => b.id === route.busId);
+                        // Calculate available seats
+                        const bookings = db.get('bookings').filter(b => b.routeId === route.id && (b.status === 'Confirmed' || b.status === 'Pending'));
+                        let bookedSeatsCount = 0;
+                        bookings.forEach(b => bookedSeatsCount += b.seats.length);
+                        const available = bus.totalSeats - bookedSeatsCount;
+
+                        const card = document.createElement('div');
+                        card.className = "bg-white p-6 rounded-2xl shadow-md border-l-4 border-rsOrange flex flex-col md:flex-row justify-between items-center gap-6 hover:shadow-lg transition";
+                        card.innerHTML = `
+                            <div class="flex-1 w-full">
+                                <div class="flex justify-between md:justify-start items-center mb-2 md:mb-4 gap-4">
+                                    <h3 class="text-xl font-bold text-gray-800">${bus ? bus.name : 'Standard Bus'}</h3>
+                                    <span class="bg-orange-100 text-rsOrange px-3 py-1 rounded text-xs font-bold">${available} Seats Left</span>
+                                </div>
+                                <div class="flex items-center text-gray-600 gap-8">
+                                    <div><p class="text-sm">Departure</p><p class="font-bold text-gray-800 text-lg">${route.time}</p></div>
+                                    <div class="flex-1 hidden md:block border-t border-dashed border-gray-300 mx-4 relative top-2">
+                                        <i class="fas fa-bus absolute left-1/2 -top-3 text-gray-400 bg-white px-2 transform -translate-x-1/2"></i>
+                                    </div>
+                                    <div class="text-right"><p class="text-sm">Route</p><p class="font-bold text-gray-800">${route.from} - ${route.to}</p></div>
+                                </div>
+                            </div>
+                            <div class="text-center md:text-right w-full md:w-auto border-t md:border-t-0 md:border-l border-gray-200 pt-4 md:pt-0 md:pl-6">
+                                <p class="text-2xl font-black text-rsOrange mb-3">${ui.formatMoney(route.price)}</p>
+                                <button onclick="app.selectRoute('${route.id}')" class="w-full md:w-auto bg-gray-900 text-white px-8 py-3 rounded-lg font-bold hover:bg-rsOrange transition shadow">View Seats</button>
+                            </div>
+                        `;
+                        container.appendChild(card);
+                    });
+                }
+                app.navigate('search-results');
+            },
+
+            selectRoute: (routeId) => {
+                const route = db.get('routes').find(r => r.id === routeId);
+                const bus = db.get('buses').find(b => b.id === route.busId);
+                if(!route || !bus) {
+                    ui.toast('Error loading route data', 'error');
+                    return;
+                }
+                
+                app.state.selectedRoute = route;
+                app.state.selectedSeats = [];
+                
+                document.getElementById('seat-route-name').innerText = `${route.from} to ${route.to}`;
+                document.getElementById('seat-bus-name').innerText = bus.name;
+                app.updateSeatSelectionUI();
+
+                // Generate Map
+                const container = document.getElementById('dynamic-seat-map');
+                container.innerHTML = '';
+                // Dynamic grid columns based on layout logic. Standard is columns + 1 aisle space.
+                // If columns = 4, we might do 2 seats, 1 aisle gap, 2 seats.
+                // For pure flexibility (1 to millions config): 
+                container.style.gridTemplateColumns = `repeat(${bus.columns}, 1fr)`;
+                
+                // Get Booked Seats
+                const bookings = db.get('bookings').filter(b => b.routeId === route.id && (b.status === 'Confirmed' || b.status === 'Pending'));
+                let bookedSeats = [];
+                bookings.forEach(b => bookedSeats.push(...b.seats));
+
+                // Generate Seats
+                for(let i = 1; i <= bus.totalSeats; i++) {
+                    const seat = document.createElement('div');
+                    
+                    if(bus.disabledSeats && bus.disabledSeats.includes(i)) {
+                        // It's an aisle or gap conceptually, but in UI we just render empty space or skip.
+                        // Actually, disabledSeats in my simple logic means "not a selectable seat" (e.g., driver side next to door).
+                        seat.className = "seat aisle";
+                        seat.innerHTML = "";
+                    } else {
+                        seat.innerText = i;
+                        if(bookedSeats.includes(i)) {
+                            seat.className = "seat booked";
+                            seat.innerHTML = `<i class="fas fa-times"></i>`;
+                        } else {
+                            seat.className = "seat available";
+                            seat.onclick = () => app.toggleSeat(i, seat);
+                        }
+                    }
+                    container.appendChild(seat);
+                }
+
+                // Setup Proceed Button
+                const btn = document.getElementById('btn-proceed-passenger');
+                btn.onclick = () => {
+                    if(app.state.selectedSeats.length > 0) app.navigate('passenger-details');
+                };
+
+                app.navigate('seat-selection');
+            },
+
+            toggleSeat: (seatNum, element) => {
+                const index = app.state.selectedSeats.indexOf(seatNum);
+                if(index > -1) {
+                    app.state.selectedSeats.splice(index, 1);
+                    element.classList.remove('selected');
+                } else {
+                    // Limit max seats per booking to prevent abuse
+                    if(app.state.selectedSeats.length >= 6) {
+                        ui.toast('Maximum 6 seats per booking', 'error');
+                        return;
+                    }
+                    app.state.selectedSeats.push(seatNum);
+                    element.classList.add('selected');
+                }
+                app.updateSeatSelectionUI();
+            },
+
+            updateSeatSelectionUI: () => {
+                const count = app.state.selectedSeats.length;
+                const total = count * app.state.selectedRoute.price;
+                document.getElementById('selected-seats-display').innerText = count > 0 ? app.state.selectedSeats.join(', ') : '0';
+                document.getElementById('selected-price-display').innerText = ui.formatMoney(total);
+                
+                const btn = document.getElementById('btn-proceed-passenger');
+                if(count > 0) {
+                    btn.disabled = false;
+                    btn.className = "w-full bg-rsOrange text-white py-3 rounded-xl font-bold shadow-lg hover:bg-rsOrangeDark transition duration-300";
+                    
+                    // Update Passenger Summary
+                    document.getElementById('summary-seats').innerText = app.state.selectedSeats.join(', ');
+                    document.getElementById('summary-price').innerText = ui.formatMoney(total);
+                } else {
+                    btn.disabled = true;
+                    btn.className = "w-full bg-gray-300 text-gray-500 py-3 rounded-xl font-bold transition duration-300 cursor-not-allowed";
+                }
+            },
+
+            handlePassengerSubmit: (e) => {
+                e.preventDefault();
+                app.state.passengerDetails = {
+                    name: document.getElementById('pass-name').value,
+                    phone: document.getElementById('pass-phone').value,
+                    email: document.getElementById('pass-email').value,
+                    idNum: document.getElementById('pass-id').value
+                };
+                
+                const total = app.state.selectedSeats.length * app.state.selectedRoute.price;
+                document.getElementById('pay-amount').innerText = ui.formatMoney(total);
+                
+                app.navigate('payment');
+            },
+
+            // Image Compression/Base64 utility
+            handleImagePreview: (input, containerId) => {
+                const container = document.getElementById(containerId);
+                const imgTag = document.getElementById('preview-img');
+                const file = input.files[0];
+                
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        // Create image object to draw on canvas
+                        const img = new Image();
+                        img.onload = function() {
+                            const canvas = document.createElement('canvas');
+                            const MAX_WIDTH = 600;
+                            let width = img.width;
+                            let height = img.height;
+
+                            if (width > MAX_WIDTH) {
+                                height = Math.round((height * MAX_WIDTH) / width);
+                                width = MAX_WIDTH;
+                            }
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, width, height);
+                            
+                            // Compress heavily to save LocalStorage space
+                            const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+                            imgTag.src = dataUrl;
+                            input.setAttribute('data-base64', dataUrl); // store compressed string
+                            container.classList.remove('hidden');
+                        };
+                        img.src = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            },
+
+            handlePaymentSubmit: (e) => {
+                e.preventDefault();
+                const mpesaCode = document.getElementById('pay-code').value.toUpperCase();
+                const fileInput = document.getElementById('pay-screenshot');
+                const screenshot = fileInput.getAttribute('data-base64') || null;
+
+                const booking = {
+                    id: ui.generateRef(),
+                    routeId: app.state.selectedRoute.id,
+                    seats: app.state.selectedSeats,
+                    passenger: app.state.passengerDetails,
+                    mpesaCode: mpesaCode,
+                    screenshot: screenshot,
+                    totalAmount: app.state.selectedSeats.length * app.state.selectedRoute.price,
+                    timestamp: new Date().toISOString(),
+                    status: 'Pending' // Requires Admin approval
+                };
+
+                const bookings = db.get('bookings');
+                bookings.push(booking);
+                if (db.set('bookings', bookings)) {
+                    // Success
+                    app.showConfirmation(booking);
+                } else {
+                    ui.toast('Failed to save booking. Please try again.', 'error');
+                }
+            },
+
+            showConfirmation: (booking) => {
+                const route = db.get('routes').find(r => r.id === booking.routeId);
+                
+                document.getElementById('conf-ref').innerText = booking.id;
+                document.getElementById('conf-name').innerText = booking.passenger.name;
+                document.getElementById('conf-route').innerText = `${route.from} to ${route.to}`;
+                document.getElementById('conf-seats').innerText = booking.seats.join(', ');
+
+                // Generate QR
+                document.getElementById('qrcode-container').innerHTML = '';
+                new QRCode(document.getElementById("qrcode-container"), {
+                    text: booking.id,
+                    width: 80,
+                    height: 80,
+                });
+
+                // Reset forms
+                document.getElementById('passenger-form').reset();
+                document.getElementById('payment-form').reset();
+                document.getElementById('preview-img-container').classList.add('hidden');
+
+                // Add to local device ticket list temporarily
+                let localHistory = JSON.parse(localStorage.getItem('my_local_tickets') || '[]');
+                if(!localHistory.includes(booking.id)) localHistory.push(booking.id);
+                localStorage.setItem('my_local_tickets', JSON.stringify(localHistory));
+
+                app.navigate('booking-confirmation');
+                ui.toast('Booking submitted successfully!', 'success');
+            },
+
+            downloadTicket: () => {
+                ui.toast('PDF generation simulated. Ticket saved in My Tickets.', 'info');
+                setTimeout(() => app.navigate('my-tickets'), 1500);
+            },
+
+            handleTracking: (e) => {
+                e.preventDefault();
+                const ref = document.getElementById('track-ref').value.trim().toUpperCase();
+                const phone = document.getElementById('track-phone').value.trim();
+
+                const booking = db.get('bookings').find(b => b.id === ref && b.passenger.phone === phone);
+                const resultDiv = document.getElementById('track-result');
+                
+                if(booking) {
+                    const route = db.get('routes').find(r => r.id === booking.routeId);
+                    let statusColor = booking.status === 'Confirmed' ? 'text-green-600' : (booking.status === 'Rejected' ? 'text-red-600' : 'text-orange-500');
+                    let statusBg = booking.status === 'Confirmed' ? 'bg-green-100' : (booking.status === 'Rejected' ? 'bg-red-100' : 'bg-orange-100');
+
+                    resultDiv.innerHTML = `
+                        <div class="flex justify-between items-center mb-4 border-b pb-2">
+                            <h3 class="font-bold text-lg">Booking: ${booking.id}</h3>
+                            <span class="${statusBg} ${statusColor} px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wider">${booking.status}</span>
+                        </div>
+                        <p class="mb-2"><span class="text-gray-500">Passenger:</span> <strong class="text-gray-800">${booking.passenger.name}</strong></p>
+                        <p class="mb-2"><span class="text-gray-500">Route:</span> <strong class="text-gray-800">${route.from} - ${route.to} (${route.date})</strong></p>
+                        <p class="mb-2"><span class="text-gray-500">Seats:</span> <strong class="text-gray-800">${booking.seats.join(', ')}</strong></p>
+                    `;
+                    
+                    // Add to local history if not there
+                    let localHistory = JSON.parse(localStorage.getItem('my_local_tickets') || '[]');
+                    if(!localHistory.includes(booking.id)) {
+                        localHistory.push(booking.id);
+                        localStorage.setItem('my_local_tickets', JSON.stringify(localHistory));
+                    }
+
+                } else {
+                    resultDiv.innerHTML = `<div class="text-center text-red-500 py-4"><i class="fas fa-exclamation-circle text-2xl mb-2"></i><br>No booking found with those details.</div>`;
+                }
+                resultDiv.classList.remove('hidden');
+            },
+
+            loadMyTickets: () => {
+                const localHistory = JSON.parse(localStorage.getItem('my_local_tickets') || '[]');
+                const container = document.getElementById('my-tickets-container');
+                container.innerHTML = '';
+
+                if(localHistory.length === 0) {
+                    container.innerHTML = '<p class="text-gray-500 italic col-span-2">No tickets saved on this device.</p>';
+                    return;
+                }
+
+                const allBookings = db.get('bookings');
+                let found = false;
+
+                localHistory.forEach(ref => {
+                    const booking = allBookings.find(b => b.id === ref);
+                    if(booking) {
+                        found = true;
+                        const route = db.get('routes').find(r => r.id === booking.routeId);
+                        let statusColor = booking.status === 'Confirmed' ? 'text-green-600' : (booking.status === 'Rejected' ? 'text-red-600' : 'text-orange-500');
+                        
+                        const card = document.createElement('div');
+                        card.className = "bg-white p-6 rounded-xl shadow border border-gray-100 hover:shadow-md transition relative overflow-hidden";
+                        card.innerHTML = `
+                            <div class="absolute top-0 right-0 w-16 h-16">
+                                <div class="absolute transform rotate-45 bg-gray-800 text-white text-[10px] font-bold py-1 right-[-35px] top-[15px] w-[100px] text-center">TICKET</div>
+                            </div>
+                            <h3 class="font-bold text-xl mb-1">${booking.id}</h3>
+                            <p class="text-sm text-gray-500 mb-4">${booking.timestamp.split('T')[0]}</p>
+                            <p class="mb-1"><i class="fas fa-map-marker-alt text-rsOrange w-5"></i> ${route ? route.from + ' to ' + route.to : 'Unknown Route'}</p>
+                            <p class="mb-1"><i class="fas fa-chair text-rsOrange w-5"></i> Seat(s): ${booking.seats.join(', ')}</p>
+                            <p class="mt-4 font-bold ${statusColor}">Status: ${booking.status}</p>
+                        `;
+                        container.appendChild(card);
+                    }
+                });
+
+                if(!found) container.innerHTML = '<p class="text-gray-500 italic col-span-2">Saved tickets could not be loaded from database.</p>';
+            }
+        };
+
+        // ==========================================
+        // ADMIN LOGIC (Hidden Panel)
+        // ==========================================
+        const adminApp = {
+            chartInstance: null,
+            initListener: () => {
+                document.addEventListener('keydown', (e) => {
+                    if(e.ctrlKey && e.altKey && e.key.toLowerCase() === 'a') {
+                        e.preventDefault();
+                        document.getElementById('admin-modal').classList.remove('hidden');
+                        setTimeout(() => document.getElementById('admin-login-box').classList.remove('scale-95', 'opacity-0'), 10);
+                    }
+                });
+                
+                document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const u = document.getElementById('admin-user').value;
+                    const p = document.getElementById('admin-pass').value;
+                    const expectedPass = db.get('settings').adminPass || 'routesphere2026';
+                    
+                    if(u === 'admin' && p === expectedPass) {
+                        document.getElementById('admin-login-box').classList.add('hidden');
+                        document.getElementById('admin-dashboard').classList.remove('hidden');
+                        adminApp.switchTab('overview');
+                        ui.toast('Admin logged in', 'success');
+                    } else {
+                        ui.toast('Invalid credentials', 'error');
+                    }
+                });
+            },
+
+            closeAdmin: () => {
+                document.getElementById('admin-modal').classList.add('hidden');
+                document.getElementById('admin-login-box').classList.remove('hidden');
+                document.getElementById('admin-dashboard').classList.add('hidden');
+                document.getElementById('admin-login-form').reset();
+            },
+
+            switchTab: (tabId) => {
+                document.querySelectorAll('.admin-view').forEach(el => el.classList.remove('active'));
+                document.getElementById(`admin-tab-${tabId}`).classList.add('active');
+                
+                // Specific tab logic
+                if(tabId === 'overview') adminApp.renderOverview();
+                if(tabId === 'bookings') adminApp.renderBookings();
+                if(tabId === 'routes') adminApp.renderRoutes();
+                if(tabId === 'buses') adminApp.renderBuses();
+                if(tabId === 'content') {
+                    const s = db.get('settings');
+                    document.getElementById('admin-set-phone').value = s.phone || '';
+                    document.getElementById('admin-set-email').value = s.email || '';
+                }
+            },
+
+            // --- Overview Data ---
+            renderOverview: () => {
+                const bookings = db.get('bookings');
+                const routes = db.get('routes');
+                
+                document.getElementById('stat-bookings').innerText = bookings.length;
+                document.getElementById('stat-routes').innerText = routes.length;
+                
+                let pending = 0;
+                let rev = 0;
+                
+                bookings.forEach(b => {
+                    if(b.status === 'Pending') pending++;
+                    if(b.status === 'Confirmed') rev += parseInt(b.totalAmount || 0);
+                });
+                
+                document.getElementById('stat-pending').innerText = pending;
+                document.getElementById('stat-revenue').innerText = ui.formatMoney(rev);
+
+                // Simple Chart Simulation
+                if(adminApp.chartInstance) adminApp.chartInstance.destroy();
+                const ctx = document.getElementById('revenueChart').getContext('2d');
+                adminApp.chartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                        datasets: [{
+                            label: 'Simulated Daily Bookings',
+                            data: [12, 19, 15, 25, 22, 30, 28],
+                            borderColor: '#ff6b00',
+                            tension: 0.4,
+                            fill: true,
+                            backgroundColor: 'rgba(255,107,0,0.1)'
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+            },
+
+            // --- Bookings Manager ---
+            renderBookings: () => {
+                const filter = document.getElementById('admin-filter-booking').value;
+                let bookings = db.get('bookings').reverse(); // newest first
+                if(filter !== 'all') bookings = bookings.filter(b => b.status === filter);
+                
+                const tbody = document.getElementById('admin-bookings-table');
+                tbody.innerHTML = '';
+                
+                bookings.forEach(b => {
+                    const route = db.get('routes').find(r => r.id === b.routeId) || {from:'?', to:'?'};
+                    const statusClass = b.status === 'Confirmed' ? 'bg-green-100 text-green-800' : (b.status === 'Rejected' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800');
+                    
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-bold">${b.id}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${b.passenger.name}<br><span class="text-xs text-gray-500">${b.passenger.phone}</span></td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${route.from} - ${route.to}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-mono cursor-pointer hover:text-rsOrange" onclick="adminApp.showProof('${b.id}')">${b.mpesaCode} ${b.screenshot ? '<i class="fas fa-image text-blue-500"></i>' : ''}</td>
+                        <td class="px-6 py-4 whitespace-nowrap"><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">${b.status}</span></td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            ${b.status === 'Pending' ? `
+                                <button onclick="adminApp.updateBooking('${b.id}', 'Confirmed')" class="text-green-600 hover:text-green-900 mr-3"><i class="fas fa-check"></i> Verify</button>
+                                <button onclick="adminApp.updateBooking('${b.id}', 'Rejected')" class="text-red-600 hover:text-red-900"><i class="fas fa-times"></i> Reject</button>
+                            ` : `<span class="text-gray-400">Processed</span>`}
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            },
+
+            showProof: (id) => {
+                const b = db.get('bookings').find(x => x.id === id);
+                if(b && b.screenshot) {
+                    const modal = document.getElementById('modal-generic');
+                    document.getElementById('modal-title').innerText = "Payment Screenshot";
+                    document.getElementById('modal-body').innerHTML = `<img src="${b.screenshot}" class="w-full rounded">`;
+                    modal.classList.remove('hidden');
+                } else {
+                    ui.toast('No screenshot attached', 'info');
+                }
+            },
+
+            updateBooking: (id, status) => {
+                const bookings = db.get('bookings');
+                const index = bookings.findIndex(b => b.id === id);
+                if(index > -1) {
+                    bookings[index].status = status;
+                    db.set('bookings', bookings);
+                    ui.toast(`Booking ${status}`, 'success');
+                    adminApp.renderBookings();
+                }
+            },
+
+            // --- Routes Manager ---
+            renderRoutes: () => {
+                const routes = db.get('routes');
+                const buses = db.get('buses');
+                const tbody = document.getElementById('admin-routes-table');
+                tbody.innerHTML = '';
+                
+                routes.forEach(r => {
+                    const bus = buses.find(b => b.id === r.busId);
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-bold">${r.from} <i class="fas fa-arrow-right text-xs mx-1"></i> ${r.to}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${ui.formatMoney(r.price)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${bus ? bus.name : 'Unknown'}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">${r.date} ${r.time}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            <button onclick="adminApp.deleteRoute('${r.id}')" class="text-red-600 hover:text-red-900"><i class="fas fa-trash"></i></button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            },
+
+            openRouteModal: () => {
+                const buses = db.get('buses');
+                let busOpts = buses.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+                
+                const formHTML = `
+                    <form id="add-route-form" class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <input type="text" id="r-from" placeholder="From City" required class="w-full px-3 py-2 border rounded">
+                            <input type="text" id="r-to" placeholder="To City" required class="w-full px-3 py-2 border rounded">
+                            <input type="date" id="r-date" required class="w-full px-3 py-2 border rounded">
+                            <input type="time" id="r-time" required class="w-full px-3 py-2 border rounded">
+                            <input type="number" id="r-price" placeholder="Price (KES)" required class="w-full px-3 py-2 border rounded">
+                            <select id="r-bus" required class="w-full px-3 py-2 border rounded">${busOpts}</select>
+                        </div>
+                        <label class="flex items-center space-x-2 text-sm"><input type="checkbox" id="r-feat"> <span>Feature on Homepage</span></label>
+                        <button type="submit" class="w-full bg-rsOrange text-white py-2 rounded font-bold">Save Route</button>
+                    </form>
+                `;
+                document.getElementById('modal-title').innerText = "Add New Route";
+                document.getElementById('modal-body').innerHTML = formHTML;
+                document.getElementById('modal-generic').classList.remove('hidden');
+
+                document.getElementById('add-route-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const routes = db.get('routes');
+                    routes.push({
+                        id: 'R' + Date.now(),
+                        from: document.getElementById('r-from').value,
+                        to: document.getElementById('r-to').value,
+                        date: document.getElementById('r-date').value,
+                        time: document.getElementById('r-time').value,
+                        price: parseInt(document.getElementById('r-price').value),
+                        busId: document.getElementById('r-bus').value,
+                        featured: document.getElementById('r-feat').checked
+                    });
+                    db.set('routes', routes);
+                    document.getElementById('modal-generic').classList.add('hidden');
+                    ui.toast('Route added', 'success');
+                    adminApp.renderRoutes();
+                    app.loadFeaturedRoutes(); // update frontend live
+                });
+            },
+
+            deleteRoute: (id) => {
+                if(confirm('Delete this route?')) {
+                    const routes = db.get('routes').filter(r => r.id !== id);
+                    db.set('routes', routes);
+                    adminApp.renderRoutes();
+                    app.loadFeaturedRoutes();
+                }
+            },
+
+            // --- Buses & Layout ---
+            renderBuses: () => {
+                const buses = db.get('buses');
+                const list = document.getElementById('admin-bus-list');
+                list.innerHTML = '';
+                
+                buses.forEach(b => {
+                    const li = document.createElement('li');
+                    li.className = "p-4 hover:bg-gray-50 flex justify-between items-center cursor-pointer";
+                    li.innerHTML = `
+                        <div onclick="adminApp.previewBusLayout('${b.id}')" class="flex-grow">
+                            <h4 class="font-bold text-gray-800">${b.name}</h4>
+                            <p class="text-xs text-gray-500">${b.totalSeats} seats | ${b.columns} cols</p>
+                        </div>
+                        <button onclick="adminApp.deleteBus('${b.id}')" class="text-red-400 hover:text-red-600"><i class="fas fa-trash"></i></button>
+                    `;
+                    list.appendChild(li);
+                });
+            },
+
+            previewBusLayout: (busId) => {
+                const bus = db.get('buses').find(b => b.id === busId);
+                if(!bus) return;
+                
+                document.getElementById('admin-editor-title').innerText = `Preview: ${bus.name}`;
+                const container = document.getElementById('admin-seat-preview');
+                container.innerHTML = '';
+                container.style.gridTemplateColumns = `repeat(${bus.columns}, 1fr)`;
+                
+                for(let i = 1; i <= bus.totalSeats; i++) {
+                    const seat = document.createElement('div');
+                    if(bus.disabledSeats && bus.disabledSeats.includes(i)) {
+                        seat.className = "seat aisle";
+                        seat.innerHTML = "";
+                    } else {
+                        seat.className = "seat available bg-white";
+                        seat.innerText = i;
+                    }
+                    container.appendChild(seat);
+                }
+            },
+
+            openBusModal: () => {
+                const formHTML = `
+                    <form id="add-bus-form" class="space-y-4">
+                        <input type="text" id="b-name" placeholder="Bus Name (e.g. VIP Scania)" required class="w-full px-3 py-2 border rounded">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="text-xs text-gray-500">Total Grid Cells</label><input type="number" id="b-total" placeholder="e.g. 50" required class="w-full px-3 py-2 border rounded"></div>
+                            <div><label class="text-xs text-gray-500">Columns across</label><input type="number" id="b-cols" placeholder="e.g. 5 (2x2 + aisle)" required class="w-full px-3 py-2 border rounded"></div>
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-500">Disabled Cells (Comma separated numbers for aisles/driver)</label>
+                            <input type="text" id="b-disabled" placeholder="e.g. 3,8,13,18" class="w-full px-3 py-2 border rounded">
+                        </div>
+                        <button type="submit" class="w-full bg-gray-900 text-white py-2 rounded font-bold">Create Layout</button>
+                        <p class="text-xs text-gray-400 mt-2 text-center">To create 1 to millions of seats, just increase total grid cells and set styling accordingly.</p>
+                    </form>
+                `;
+                document.getElementById('modal-title').innerText = "Create Dynamic Bus Layout";
+                document.getElementById('modal-body').innerHTML = formHTML;
+                document.getElementById('modal-generic').classList.remove('hidden');
+
+                document.getElementById('add-bus-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const disabledStr = document.getElementById('b-disabled').value;
+                    const disabledArr = disabledStr ? disabledStr.split(',').map(n => parseInt(n.trim())) : [];
+                    
+                    const buses = db.get('buses');
+                    buses.push({
+                        id: 'B' + Date.now(),
+                        name: document.getElementById('b-name').value,
+                        totalSeats: parseInt(document.getElementById('b-total').value),
+                        columns: parseInt(document.getElementById('b-cols').value),
+                        disabledSeats: disabledArr
+                    });
+                    db.set('buses', buses);
+                    document.getElementById('modal-generic').classList.add('hidden');
+                    ui.toast('Bus added successfully', 'success');
+                    adminApp.renderBuses();
+                });
+            },
+
+            deleteBus: (id) => {
+                if(confirm('Delete this bus? This will break routes using it.')) {
+                    const buses = db.get('buses').filter(b => b.id !== id);
+                    db.set('buses', buses);
+                    adminApp.renderBuses();
+                }
+            },
+
+            // --- Settings ---
+            saveSettings: () => {
+                const s = db.get('settings');
+                s.phone = document.getElementById('admin-set-phone').value;
+                s.email = document.getElementById('admin-set-email').value;
+                db.set('settings', s);
+                app.updateContactInfo(); // live update
+                ui.toast('Settings saved', 'success');
+            },
+
+            factoryReset: () => {
+                if(confirm('Are you absolutely sure? All bookings will be lost.')) {
+                    db.factoryReset();
+                    ui.toast('System reset to defaults', 'success');
+                    setTimeout(() => location.reload(), 1000);
+                }
+            },
+
+            logout: () => {
+                adminApp.closeAdmin();
+                ui.toast('Logged out securely');
+            }
+        };
+
+        // Initialize App on load
+        window.onload = () => {
+            app.init();
+            adminApp.initListener();
+        };
+    </script>
+</body>
+</html>
